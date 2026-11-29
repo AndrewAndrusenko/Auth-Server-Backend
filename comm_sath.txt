@@ -63,3 +63,11 @@ refactor(server): architecture optimization for reactive singletons db and secur
 - Query pipelines fixed with IUser interfaces.
 
 style: format codebase using prettier
+
+29/11/26
+refactor(error-handle):
+  * add new custom class AppError to extend basic error with app context, manage logging and provide frontend with full error info
+  * implemented a new global error handle middleware
+  * updated app.ts express app object to use new error middleware and fix the order of adding middlewares to the server   
+  * removed legacy error handler
+  * refactor and enhanced cors middleware setup

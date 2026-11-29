@@ -10,6 +10,7 @@ export interface IErrorLogMessage {
   user?: string;
   jwt?: string;
   err_name?: string;
+  stack?: string;
 }
 export interface IInfoLogMessage {
   fn: string;
