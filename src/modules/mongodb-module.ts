@@ -57,7 +57,7 @@ export class mongoDBClient extends MongoClient {
       this.dbInst.collection<IUser>("auth-users-data").insertOne(newUser),
     ).pipe(catchError((err) => throwError(() => err)));
   }
-  updateUser(newUser: IUser): Observable<UpdateResult<IUser>> {
+  updateUser(newUser: Partial<IUser>): Observable<UpdateResult<IUser>> {
     let dataWitoutId = { ...newUser };
     delete dataWitoutId._id;
     return from(
