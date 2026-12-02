@@ -6,6 +6,7 @@ import {
   EMPTY,
   forkJoin,
   from,
+  map,
   Observable,
   of,
   switchMap,
@@ -25,9 +26,9 @@ import { serialize } from "cookie";
 import { redisClientAuth } from "./redis-module";
 import { ACCESS_ROUTES_ROLES } from "../types/access-roles-model";
 import { basename } from "path";
-import { CustomLogger, loggerPino } from "./logger-module";
-import { SERVER_ERRORS } from "../types/errors-model";
-export const redisStore = new redisClientAuth();
+import { CustomLogger, IInfoLogMessage, loggerPino } from "./logger-module";
+import { AppError } from "../utils/app-error";
+const redisStore = new redisClientAuth();
 redisStore
   .init()
   .pipe(
@@ -119,68 +120,80 @@ function verifyJWT(
   req: Request,
   next: NextFunction,
 ) {
-  const boundJwtVerify = bindNodeCallback(verify);
-  let jwtVerify$ = boundJwtVerify(accessToken, ENVIRONMENT.JWT.JWT_SECRET);
+  const verifyFn = (
+    token:string,
+    secret:string,
+    cb: (err:any, decoded:any) => void
+  ) => verify(token, secret, cb) 
+  const boundJwtVerify = bindNodeCallback(verifyFn);
+  const jwtVerify$ = boundJwtVerify(accessToken, ENVIRONMENT.JWT.JWT_SECRET);
   jwtVerify$
     .pipe(
-      tap((decoded) => {
-        if (
-          !ACCESS_ROUTES_ROLES.find(
-            (el) => el.route === req.originalUrl,
-          )?.roles.includes((decoded as IJWTPayload).role)
-        ) {
-          localLogger.info({
+      map((decoded) => {
+        const rolesWithAccess = ACCESS_ROUTES_ROLES.find((el) => el.route === req.originalUrl)?.roles
+        if ( rolesWithAccess?.includes((decoded as IJWTPayload).role)) {
+          return decoded
+        } else {
+          const errStack:IInfoLogMessage = {
             fn: "verifyJWT",
             user: (decoded as IJWTPayload).userId,
             route: req.originalUrl,
             msg: "Access is forbidden",
-          });
-          res.status(403).send({ ml: "JWT", msg: "Access is forbidden" });
-          let e = { ...new Error(), name: "AccessForbiden" };
-          throw e;
-        }
+          }
+          localLogger.info(errStack);
+          throw new AppError("ACCESS_FORBIDEN", false, errStack, "Access is forbidden");
+        }     
       }),
       catchError((err) => {
+        let errStack:IInfoLogMessage|null = null 
         switch (err?.name) {
           case "TokenExpiredError":
-            localLogger.info({
+            errStack = {
               fn: "verifyJWT",
               msg: err.message,
               jwt: accessToken.split(".")[2],
-            });
-            res.headersSent
-              ? null
-              : res
-                  .status(SERVER_ERRORS.get("JWT_EXPIRED")!.code)
-                  .send({ ml: "JWT", msg: "Access token is expired" });
-            break;
-          case "AccessForbiden":
-            break;
+            }
+            localLogger.info(errStack);
+            if (res.headersSent === false) {
+              return throwError(() => new AppError('JWT_EXPIRED',false, null, 'Access token is expired'))
+            }
+          break;
           default:
-            localLogger.error({
+            errStack = {
               fn: "verifyJWT",
-              jwt: accessToken,
-              msg: `${err?.name} : ${err.message}`,
-            });
-            res.headersSent
-              ? null
-              : res
-                  .status(SERVER_ERRORS.get("AUTHENTICATION_FAILED")!.code)
-                  .send(`${err?.name} : ${err.message}`);
+              msg: err.message,
+              jwt: accessToken.split(".")[2],
+            }
+            localLogger.error(errStack);
+            if (res.headersSent === false) {
+              if (err instanceof AppError) {
+                return throwError(() => err)
+              } else {
+                return throwError(() => new AppError('AUTHENTICATION_FAILED',false, errStack, `${err?.name} : ${err.message}`))
+              }
+            }
             break;
         }
         return EMPTY;
       }),
     )
-    .subscribe((userData) => {
-      (req as any).user = userData as JwtPayload;
-      next();
+    .subscribe({
+      next:(userData) => {
+        (req as any).user = userData as JwtPayload;
+        next();
+      },
+      error: (appErr) => next(appErr)
     });
 }
 
-export function refreshTokenFn(req: Request, res: Response) {
+export function refreshTokenFn(req: Request, res: Response, next:NextFunction) {
   let refreshToken = String(JSONCookies(req.cookies)["A3_RefreshToken"]);
-  const boundJwtVerify = bindNodeCallback(verify);
+  const verifyFn = (
+    token:string,
+    secret:string,
+    cb: (err:any, decoded:any) => void
+  ) => verify(token, secret, cb)
+  const boundJwtVerify = bindNodeCallback(verifyFn);
   boundJwtVerify(refreshToken, ENVIRONMENT.JWT.JWT_REFRESH_SECRET)
     .pipe(
       switchMap((jwtInfo) =>
@@ -189,16 +202,14 @@ export function refreshTokenFn(req: Request, res: Response) {
             if (jwtInfoToken?.refreshToken === refreshToken) {
               return of(jwtInfo);
             } else {
-              let errMsg = `refreshToken has not been found/not matched. Redis:${jwtInfoToken?.refreshToken} User: ${refreshToken}`;
-              localLogger.error({
+              let errMsg = `refreshToken has not been found/not matched.`;
+              const errorStack:IInfoLogMessage = {
                 fn: "refreshTokenFunc",
                 user: (jwtInfo as IJWTInfo).userId,
-                msg: errMsg,
-              });
-              res
-                .status(SERVER_ERRORS.get("AUTHENTICATION_FAILED")!.code)
-                .send("JsonWebTokenError : RefreshToken has not been found");
-              return EMPTY;
+                msg: `${errMsg} Redis:${jwtInfoToken?.refreshToken} User: ${refreshToken}`,
+              }
+              localLogger.error(errorStack);
+              return throwError(() => new AppError("AUTHENTICATION_FAILED", false, errorStack, errMsg))
             }
           }),
           catchError((e) => {
@@ -227,13 +238,17 @@ export function refreshTokenFn(req: Request, res: Response) {
         of({ response: res, jwtInfoToken: jwtInfoToken }),
       ),
       catchError((err) => {
-        res
-          .status(SERVER_ERRORS.get("AUTHENTICATION_FAILED")!.code)
-          .send(`${err?.name} : ${err.message}`);
-        return EMPTY;
+        if (err instanceof AppError) {
+          return throwError(() => err)
+        } else {
+          return throwError(() => new AppError("AUTHENTICATION_FAILED", false, err, `${err?.name} : ${err.message}`))
+        }
       }),
     )
-    .subscribe((data) => res.send(data.jwtInfoToken.jwtInfo));
+    .subscribe({
+      next: (data) => res.send(data.jwtInfoToken.jwtInfo),
+      error: (err) => next(err)
+    })
 }
 export function saveRefreshToStore(
   jwtInfoToken: IJWTInfoToken,
