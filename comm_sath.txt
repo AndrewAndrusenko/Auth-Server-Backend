@@ -71,3 +71,31 @@ refactor(error-handle):
   * updated app.ts express app object to use new error middleware and fix the order of adding middlewares to the server   
   * removed legacy error handler
   * refactor and enhanced cors middleware setup
+
+02/12/26
+fix(error handler): server error message
+  * passing server error message to the user UI
+fix(core update user): fix params interface to a partial type. Several methods will update only given properties
+
+refactor(mail service): to singleton
+  * mail service method will be called inside related rxjs pipe and the service has to be a singleton. To avoid memory bloating
+
+refactor(rxjs handle): new handler
+  * introduce a new universal rxjs handler to manage subscription lifecycle and avoid mememory leaks when user abort the request
+
+refactor(jwt module): error handling
+  * error handling refactored to use global error handle middleware and new custom AppError object
+  * verify wrapped in arrow function to set overload signature
+
+refactor & fix (auth-routes):
+  * fix(set password reset token): remove route to set token for password reset. all actions tokens will be handled inside backend 
+  * fix(routes - access): add access verification middleware to update user route and set new password route, resend and updated ACCESS_ROUTES_ROLES array
+  * refactor(signup): route changed to /signup
+  * refactor(routes): pass router handler directly
+TODO:
+  * redis to a singleton. export class instance and not the class. instance will be cached globaly. and refactor function init
+  * Error handling => remove all response send from catchError and replace them with pure throwError to the global error handle middleware
+  * rxjs Subs => replace subscriptions with a custom rxjsHandler
+  * email resend confirmation method must take userId from request jwt token and not from payload
+  * action tokens (password restore and email confirmation) must have restricted lifetime
+  * redis and mongo have built-in features (Time-To-Live) index. Industry standard is to store tokens in redis. If mongo is used, tokens have to be stored in the separate collection. TTL index removes the whole document

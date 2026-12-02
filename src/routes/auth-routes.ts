@@ -5,50 +5,31 @@ import { refreshTokenFn, verifyAccess } from "../modules/jwt-module";
 export const router = Router();
 
 /*Authenticate user data*/
-router.post("/login", async function (req, res) {
-  authModule.logInUser(req, res);
-});
+router.post("/login", authModule.logInUser);
 //Log out user by removing tokens from cookies and redis
-router.post("/logout", async function (req, res) {
-  authModule.logOutUser(req, res);
-});
+router.post("/logout", authModule.logOutUser);
+
 /* Sigh up new user. */
-router.post("/", async function (req, res) {
-  authModule.signUpNewUser(req, res);
-});
+router.post("/signup", authModule.signUpNewUser);
+/* Resend email confirmation. */
+router.post("/resend", authModule.resendEmailConfirm);
 /* Tocken refresh. */
 router.get("/refresh", refreshTokenFn);
 
-router.get("/userData", verifyAccess, async function (req, res) {
-  authModule.getUserData(req, res);
-});
+router.get("/userData", verifyAccess, authModule.getUserData);
 /* Update user data. */
-router.post("/update", async function (req, res) {
-  authModule.updateUserData(req, res);
-});
+router.post("/update", verifyAccess, authModule.updateUserData);
 
-//PASSWORD RESET
-//Setting token for password reset
-router.post("/set_password_token", async function (req, res) {
-  authModule.setResetPasswordToken(req, res);
-});
-//Greating new password
-router.post("/set_new_password", async function (req, res) {
-  authModule.setNewPassword(req, res);
-});
+//PASSWORD RESET:Creating new password
+router.post("/set_new_password", verifyAccess, authModule.setNewPassword);
+
 //EMAIL
 /*Confirm user email*/
-router.post("/email/confirm", async function (req, res) {
-  authModule.confirmEmailAddress(req, res);
-});
+router.post("/email/confirm", authModule.confirmEmailAddress);
 
 //VALIDATORS
 /* GET check if userId is unique. */
-router.get("/checkId", async function (req, res) {
-  authModule.checkUserIdUnique(req, res);
-});
+router.get("/checkId", authModule.checkUserIdUnique);
 
 /* GET check if email is unique. */
-router.get("/checkEmail", async function (req, res) {
-  authModule.checkEmailUnique(req, res);
-});
+router.get("/checkEmail", authModule.checkEmailUnique);
