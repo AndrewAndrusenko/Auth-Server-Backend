@@ -19,7 +19,8 @@ export interface IConfirmEmailParams {
 const localLogger: CustomLogger = loggerPino.child({
   ml: basename(__filename),
 });
-export class EmailHandler {
+export class EmailService {
+  private static instance:EmailService
   private transport;
   constructor() {
     this.transport = NodeMailer.createTransport({
@@ -29,6 +30,12 @@ export class EmailHandler {
         pass: ENVIRONMENT.MAILING.password,
       },
     });
+  }
+  static getInstance():EmailService {
+    if (!EmailService.instance) {
+      EmailService.instance = new EmailService();
+    }
+    return EmailService.instance
   }
   sendMessage(mailData: IConfirmEmailParams): Observable<SentMessageInfo> {
     let mailOptions: MailOptions = {

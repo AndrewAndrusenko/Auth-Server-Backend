@@ -1,9 +1,9 @@
 import * as express from "express";
-import { EmailHandler, IConfirmEmailParams } from "../modules/email-module";
+import { EmailService, IConfirmEmailParams } from "../modules/email-module";
 import { catchError, EMPTY } from "rxjs";
 
 export const router = express.Router();
-const mailService = new EmailHandler();
+const mailService = new EmailService();
 router.post("/send", (req, res) => {
   let mailOption = req.body as IConfirmEmailParams;
   mailService
