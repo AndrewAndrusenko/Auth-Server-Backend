@@ -10,7 +10,7 @@ export function errorHandler(
 ):void {
   let statusCode = 500;
   let errName = "INTERNAL_SERVER_ERROR"
-  let errMsg = "An unexpected error occurred."
+  let errMsg = error?.message || "An unexpected error occurred."
   let errStack:any = undefined;
   let appStack:any = undefined;
   let writeLog = true
