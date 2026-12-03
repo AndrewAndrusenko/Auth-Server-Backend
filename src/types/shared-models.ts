@@ -10,6 +10,7 @@ export interface IUser {
   email: string;
   emailConfirmed?: boolean;
   role: TAcRole;
+  token:string
   passwordToken: string;
 }
 export interface IJWTInfo {

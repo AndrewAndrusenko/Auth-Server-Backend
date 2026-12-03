@@ -92,6 +92,13 @@ refactor & fix (auth-routes):
   * fix(routes - access): add access verification middleware to update user route and set new password route, resend and updated ACCESS_ROUTES_ROLES array
   * refactor(signup): route changed to /signup
   * refactor(routes): pass router handler directly
+
+03/12/26
+refactor(auth module):rxjsHandler, tokens, errors
+  * rxjsHandler implemented for login, logout, signUpNewUser and resendEmailConfimation methods
+  * new method resendEmailConfimation encapsulae feature logic including action token generation. Token is exposed only inside sent email
+  * signUpNewUser method refactored in order to handle email confirmation token managment strictly inside backend
+  * error handling within these methods refactored to use global error handle middleware and new custom AppError object
 TODO:
   * redis to a singleton. export class instance and not the class. instance will be cached globaly. and refactor function init
   * Error handling => remove all response send from catchError and replace them with pure throwError to the global error handle middleware
