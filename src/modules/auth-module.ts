@@ -68,8 +68,21 @@ export function signUpNewUser(req: Request, res: Response, next:NextFunction) {
         switchMap((data) => {
           const service = EmailService.getInstance()
           emailData.confirmLink = `${emailData.confirmLink}${data.insertedId}/${emailToken}` 
-          return service.sendMessage(emailData)
-         }),
+          return service.sendMessage(emailData).pipe(
+            map(()=>({"_id":data.insertedId,email:newUser.email})),
+            catchError(err=> throwError(()=>(new AppError(
+              'EMAIL_NOT_CONFIRMED',
+              true,
+              ({
+                ...err,
+                "_id":data.insertedId,
+                email:newUser.email
+              }),
+              'New user has been created!\nError: Sending email confirmation message:' + err?.message)
+            ))
+          )
+         )
+        }),
         catchError((err) => {
           localLogger.error({ fn: "signUpNewUser", msg: err.message });
           return throwError(() => err);
@@ -154,20 +167,31 @@ export function deleteUser(req: Request, res: Response) {
     });
 }
 
-export function setResetPasswordToken(req: Request, res: Response) {
-  let data = req.body as { email: string; passwordToken: string };
-  mongoClient
-    .setResetPasswordToken(data.email, data.passwordToken)
-    .pipe(
-      take(1),
-      catchError((err) => {
-        res.status(SERVER_ERRORS.get("INTERNAL_ERROR")!.code).send(err);
-        return EMPTY;
-      }),
-    )
-    .subscribe((data) => {
-      res.send(data);
-      localLogger.info({ fn: "setResetPasswordToken", msg: req.body.data?.passwordToken, user: data?.email});
+export function iniResetPassword(req: Request, res: Response,next:NextFunction) {
+  const reqData = req.body as { email: string, link: string };
+  const passwordToken = crypto.randomBytes(32).toString('hex')
+  const emailData: IConfirmEmailParams = {
+    emailUser: reqData.email,
+    confirmLink: reqData.link,
+    type: 'PasswordRestMail',
+  }
+  rxjsHandler(req,res,next,() =>
+    mongoClient
+      .setResetPasswordToken(reqData.email, passwordToken)
+      .pipe(
+        switchMap((data) => {
+          const service = EmailService.getInstance()
+          emailData.confirmLink = `${emailData.confirmLink}${data?._id}/${passwordToken}` 
+          return service.sendMessage(emailData)
+         }),
+        catchError((err) => {
+          localLogger.error({ fn: "resendEmailResetPassowrd", msg: err.message });
+          return throwError(() => err);
+        })
+      ),
+    (data) => {
+      res.send(reqData);
+      localLogger.info({ fn: "setResetPasswordToken", msg: 'new token has been sent', user: reqData?.email});
     });
 }
 

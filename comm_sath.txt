@@ -99,6 +99,16 @@ refactor(auth module):rxjsHandler, tokens, errors
   * new method resendEmailConfimation encapsulae feature logic including action token generation. Token is exposed only inside sent email
   * signUpNewUser method refactored in order to handle email confirmation token managment strictly inside backend
   * error handling within these methods refactored to use global error handle middleware and new custom AppError object
+
+07/12/26
+fix(auth routes): removed access verification middleware for reset password route  
+refactor(error handle): add prefix for pure error message 
+
+refactor(auth module):rxjsHandler, tokens, errors
+  * rxjsHandler implemented for iniResetPassword method
+  * signUpNewUser method error handling refactored in order to process partial error. when user has been signed up but email to confirm email address hasn't been sent
+  * iniResetPassword (prev setResetPasswordToken ) method refactored to encapsulate feature logic including action token generation. Token is exposed only inside sent email
+
 TODO:
   * redis to a singleton. export class instance and not the class. instance will be cached globaly. and refactor function init
   * Error handling => remove all response send from catchError and replace them with pure throwError to the global error handle middleware
