@@ -15,19 +15,19 @@ export const SERVER_ERRORS = new Map<Error_Code, IErrorHandler>([
   [
     "INCORRECT_USER",  {
       code: 401,
-      errMessage:"Incorrect userId",
+      errMessage:"Error: Incorrect userId",
     },
   ],
   [
     "EMAIL_NOT_CONFIRMED",  {
       code: 401,
-      errMessage:"Email address has not been confirmed",
+      errMessage:"Error: Email address has not been confirmed",
     },
   ],
   [
     "INCORRECT_PASSWORD",  {
       code: 401,
-      errMessage:"Incorrect password",
+      errMessage:"Error: Incorrect password",
     },
   ],
   [

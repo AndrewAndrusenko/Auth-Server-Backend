@@ -21,7 +21,8 @@ router.get("/userData", verifyAccess, authModule.getUserData);
 router.post("/update", verifyAccess, authModule.updateUserData);
 
 //PASSWORD RESET:Creating new password
-router.post("/set_new_password", verifyAccess, authModule.setNewPassword);
+router.post("/init_set_new_password", authModule.iniResetPassword);
+router.post("/set_new_password", authModule.setNewPassword);
 
 //EMAIL
 /*Confirm user email*/
